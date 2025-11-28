@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>ESP32 Control</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+            padding-bottom: 20px;
+        }
+
+        /* Header - Compact for Mobile */
+        .header {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid #334155;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .header-content {
+            padding: 1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border-radius: 0.625rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(59, 130, 246, 0.4);
+        }
+
+        .header-title h1 {
+            font-size: 1.125rem;
+            font-weight: 700;
+            margin-bottom: 0.125rem;
+        }
+
+        .header-title p {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        .status-dot {
+            width: 0.625rem;
+            height: 0.625rem;
+            background: #4ade80;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+
+        /* Main Container */
+        .container {
+            padding: 1rem;
+        }
+
+        /* Stats Bar - Simplified for Mobile */
+        .stats-bar {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border: 2px solid #334155;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-around;
+            gap: 1rem;
+        }
+
+        .stat-item {
+            text-align: center;
+            flex: 1;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin-bottom: 0.375rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .stat-value.blue { 
+            color: #60a5fa;
+            text-shadow: 0 0 10px rgba(96, 165, 250, 0.3);
+        }
+
+        .stat-value.green { 
+            color: #4ade80;
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.3);
+        }
+
+        /* Master Control - Prominent Buttons */
+        .master-control {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border: 2px solid #334155;
+            border-radius: 1rem;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .master-control h2 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            text-align: center;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .master-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            padding: 1rem;
+            border: none;
+            border-radius: 0.875rem;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            min-height: 56px;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-on {
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: white;
+        }
+
+        .btn-off {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            color: white;
+        }
+
+        /* Section Title */
+        .section-title {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        /* Appliances Grid - Mobile Optimized */
+        .appliances-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+
+        /* Appliance Card - Large Touch Targets */
+        .appliance-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border: 2px solid #334155;
+            border-radius: 1rem;
+            padding: 1.25rem;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .appliance-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #475569, transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .appliance-card.active::before {
+            opacity: 1;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa, #3b82f6);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+
+        .appliance-card.active {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+            box-shadow: 0 8px 24px rgba(59, 130, 246, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .appliance-info {
+            flex: 1;
+        }
+
+        .appliance-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 0.375rem;
+            color: #f1f5f9;
+        }
+
+        .location {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            color: #94a3b8;
+            font-size: 0.875rem;
+        }
+
+        .relay-badge {
+            padding: 0.5rem 0.875rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            border: 2px solid;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        .relay-badge.active {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            border-color: #4ade80;
+            box-shadow: 0 0 12px rgba(74, 222, 128, 0.3);
+        }
+
+        .relay-badge.inactive {
+            background: rgba(51, 65, 85, 0.5);
+            color: #64748b;
+            border-color: #475569;
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            background: rgba(30, 41, 59, 0.5);
+            border-radius: 0.75rem;
+        }
+
+        .appliance-status {
+            display: flex;
+            align-items: center;
+            gap: 0.625rem;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .status-indicator {
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            background: #475569;
+            transition: all 0.3s;
+        }
+
+        .status-indicator.active {
+            background: #4ade80;
+            box-shadow: 0 0 12px rgba(74, 222, 128, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        .appliance-status.active {
+            color: #4ade80;
+        }
+
+        .appliance-status.inactive {
+            color: #64748b;
+        }
+
+        /* Control Button - Large and Easy to Tap */
+        .control-button {
+            width: 100%;
+            padding: 1.25rem;
+            border: none;
+            border-radius: 0.875rem;
+            font-size: 1.125rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.625rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            min-height: 60px;
+            touch-action: manipulation;
+        }
+
+        .control-button:active {
+            transform: scale(0.97);
+        }
+
+        .control-button.turn-on {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+        }
+
+        .control-button.turn-off {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            color: white;
+        }
+
+        .control-button svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        /* Footer - Compact */
+        .footer {
+            text-align: center;
+            margin-top: 2rem;
+            padding: 1rem;
+        }
+
+        .footer p {
+            color: #64748b;
+            font-size: 0.75rem;
+            margin-bottom: 0.25rem;
+        }
+
+        /* Loading State */
+        .loading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        /* Vibration Feedback Class */
+        .vibrate {
+            animation: vibrate 0.3s;
+        }
+
+        @keyframes vibrate {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <div class="header-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <rect x="4" y="4" width="16" height="16" rx="2"/>
+                        <rect x="9" y="9" width="6" height="6"/>
+                        <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+                    </svg>
+                </div>
+                <div class="header-title">
+                    <h1>Home Control</h1>
+                    <p id="ipAddress">192.168.1.100</p>
+                </div>
+            </div>
+            <div class="status-dot"></div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="container">
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-label">Active</div>
+                <div class="stat-value blue" id="activeCount">0/4</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Status</div>
+                <div class="stat-value green" id="statusText">Ready</div>
+            </div>
+        </div>
+
+        <!-- Master Control -->
+        <div class="master-control">
+            <h2>Quick Control</h2>
+            <div class="master-buttons">
+                <button class="btn btn-on" onclick="toggleAll(true)">
+                    All ON
+                </button>
+                <button class="btn btn-off" onclick="toggleAll(false)">
+                    All OFF
+                </button>
+            </div>
+        </div>
+
+        <!-- Appliances Section -->
+        <div class="section-title">Appliances</div>
+        <div class="appliances-grid" id="appliancesGrid">
+            <!-- Appliances will be dynamically generated here -->
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>ESP32 Home Automation System</p>
+            <p>Local WiFi • No Internet Required</p>
+        </div>
+    </main>
+
+    <script>
+        // Appliances Configuration
+        const appliances = [
+            { id: 1, name: 'Living Room Light', relay: 1, isOn: false, location: 'Living Room' },
+            { id: 2, name: 'Bedroom Fan', relay: 2, isOn: false, location: 'Bedroom' },
+            { id: 3, name: 'Kitchen Light', relay: 3, isOn: false, location: 'Kitchen' },
+            { id: 4, name: 'Outdoor Light', relay: 4, isOn: false, location: 'Outdoor' }
+        ];
+
+        // Haptic feedback (if supported)
+        function vibrate(duration = 10) {
+            if ('vibrate' in navigator) {
+                navigator.vibrate(duration);
+            }
+        }
+
+        // Initialize the interface
+        function init() {
+            renderAppliances();
+            updateStats();
+        }
+
+        // Render appliance cards
+        function renderAppliances() {
+            const grid = document.getElementById('appliancesGrid');
+            grid.innerHTML = appliances.map(appliance => `
+                <div class="appliance-card ${appliance.isOn ? 'active' : ''}" id="card-${appliance.id}">
+                    <div class="card-header">
+                        <div class="appliance-info">
+                            <div class="appliance-name">${appliance.name}</div>
+                            <div class="location">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                                    <circle cx="12" cy="10" r="3"/>
+                                </svg>
+                                <span>${appliance.location}</span>
+                            </div>
+                        </div>
+                        <div class="relay-badge ${appliance.isOn ? 'active' : 'inactive'}" id="badge-${appliance.id}">
+                            CH${appliance.relay}
+                        </div>
+                    </div>
+                    
+                    <div class="status-row">
+                        <div class="appliance-status ${appliance.isOn ? 'active' : 'inactive'}" id="status-${appliance.id}">
+                            <div class="status-indicator ${appliance.isOn ? 'active' : ''}" id="indicator-${appliance.id}"></div>
+                            <span>${appliance.isOn ? 'Running' : 'Standby'}</span>
+                        </div>
+                    </div>
+                    
+                    <button class="control-button ${appliance.isOn ? 'turn-off' : 'turn-on'}" 
+                            id="btn-${appliance.id}" 
+                            onclick="toggleAppliance(${appliance.id})">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+                            <line x1="12" y1="2" x2="12" y2="12"/>
+                        </svg>
+                        <span>Turn ${appliance.isOn ? 'OFF' : 'ON'}</span>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // Toggle individual appliance
+        function toggleAppliance(id) {
+            const appliance = appliances.find(a => a.id === id);
+            if (!appliance) return;
+
+            const newState = !appliance.isOn;
+            const command = newState ? 'on' : 'off';
+
+            // Haptic feedback
+            vibrate(10);
+
+            // Visual feedback
+            const btn = document.getElementById(`btn-${appliance.id}`);
+            btn.classList.add('loading');
+
+            // Send command to ESP32
+            fetch(`/relay${appliance.relay}/${command}`)
+                .then(response => {
+                    if (response.ok) {
+                        appliance.isOn = newState;
+                        updateUI(appliance);
+                        updateStats();
+                        vibrate(20); // Success vibration
+                        console.log(`Relay ${appliance.relay} turned ${command.toUpperCase()}`);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    // For demo purposes, update UI anyway
+                    appliance.isOn = newState;
+                    updateUI(appliance);
+                    updateStats();
+                })
+                .finally(() => {
+                    btn.classList.remove('loading');
+                });
+        }
+
+        // Update UI for a single appliance
+        function updateUI(appliance) {
+            const card = document.getElementById(`card-${appliance.id}`);
+            const badge = document.getElementById(`badge-${appliance.id}`);
+            const status = document.getElementById(`status-${appliance.id}`);
+            const indicator = document.getElementById(`indicator-${appliance.id}`);
+            const btn = document.getElementById(`btn-${appliance.id}`);
+
+            if (appliance.isOn) {
+                card.classList.add('active');
+                badge.classList.remove('inactive');
+                badge.classList.add('active');
+                status.classList.remove('inactive');
+                status.classList.add('active');
+                status.innerHTML = `
+                    <div class="status-indicator active"></div>
+                    <span>Running</span>
+                `;
+                btn.classList.remove('turn-on');
+                btn.classList.add('turn-off');
+                btn.innerHTML = `
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+                        <line x1="12" y1="2" x2="12" y2="12"/>
+                    </svg>
+                    <span>Turn OFF</span>
+                `;
+            } else {
+                card.classList.remove('active');
+                badge.classList.remove('active');
+                badge.classList.add('inactive');
+                status.classList.remove('active');
+                status.classList.add('inactive');
+                status.innerHTML = `
+                    <div class="status-indicator"></div>
+                    <span>Standby</span>
+                `;
+                btn.classList.remove('turn-off');
+                btn.classList.add('turn-on');
+                btn.innerHTML = `
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+                        <line x1="12" y1="2" x2="12" y2="12"/>
+                    </svg>
+                    <span>Turn ON</span>
+                `;
+            }
+        }
+
+        // Toggle all appliances
+        function toggleAll(state) {
+            // Haptic feedback
+            vibrate(15);
+
+            const statusText = document.getElementById('statusText');
+            statusText.textContent = state ? 'Turning On...' : 'Turning Off...';
+
+            appliances.forEach(appliance => {
+                const command = state ? 'on' : 'off';
+                
+                // Send command to ESP32
+                fetch(`/relay${appliance.relay}/${command}`)
+                    .then(response => {
+                        if (response.ok) {
+                            appliance.isOn = state;
+                            updateUI(appliance);
+                            console.log(`Relay ${appliance.relay} turned ${command.toUpperCase()}`);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        // For demo purposes, update UI anyway
+                        appliance.isOn = state;
+                        updateUI(appliance);
+                    });
+            });
+            
+            // Update stats after delay
+            setTimeout(() => {
+                updateStats();
+                vibrate(20); // Completion vibration
+            }, 300);
+        }
+
+        // Update statistics
+        function updateStats() {
+            const activeCount = appliances.filter(a => a.isOn).length;
+            
+            document.getElementById('activeCount').textContent = `${activeCount}/4`;
+            document.getElementById('statusText').textContent = activeCount > 0 ? 'Active' : 'Ready';
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', init);
+
+        // Prevent pull-to-refresh on mobile
+        document.body.addEventListener('touchmove', function(e) {
+            if (e.target === document.body) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>
